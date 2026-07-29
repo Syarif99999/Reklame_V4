@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pendataan Wajib Pajak Reklame - BAPENDA Paser</title>
+
+<!-- PWA config -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f2647">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="WP Reklame">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --navy:#0f2647;
+    --navy2:#173763;
+    --gold:#c8952c;
+    --paper:#f6f4ee;
+    --ink:#1c2430;
+    --line:#dcd6c8;
+    --green:#2f6b4f;
+    --red:#a8352b;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:'Segoe UI',Roboto,Arial,sans-serif;
+    background:var(--paper);
+    color:var(--ink);
+  }
+  header{
+    background:linear-gradient(135deg,var(--navy),var(--navy2));
+    color:#fff;
+    padding:20px 18px;
+  }
+  header h1{margin:0 0 4px 0;font-size:1.25rem;letter-spacing:.3px;}
+  header p{margin:0;font-size:.8rem;opacity:.85;}
+  .wrap{max-width:920px;margin:0 auto;padding:16px;}
+  .tabs{display:flex;gap:8px;margin-bottom:14px;}
+  .tab-btn{
+    flex:1;padding:10px;border:none;border-radius:8px 8px 0 0;
+    background:#e4dfd0;color:var(--navy);font-weight:600;cursor:pointer;font-size:.85rem;
+  }
+  .tab-btn.active{background:var(--paper);color:var(--navy);border-bottom:3px solid var(--gold);}
+  .card{
+    background:#fff;border:1px solid var(--line);border-radius:10px;
+    padding:18px;margin-bottom:16px;
+  }
+  .section-title{
+    font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;
+    color:var(--gold);font-weight:700;margin:0 0 12px 0;
+    border-bottom:1px solid var(--line);padding-bottom:6px;
+    display:flex;justify-content:space-between;align-items:center;
+  }
+  label{display:block;font-size:.82rem;font-weight:600;margin:12px 0 4px 0;color:var(--navy);}
+  input,select,textarea{
+    width:100%;padding:9px 10px;border:1px solid #c9c2ae;border-radius:6px;
+    font-size:.9rem;font-family:inherit;background:#fdfcf9;
+  }
+  textarea{resize:vertical;min-height:60px;}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;}
+  @media(max-width:560px){.row2,.row3{grid-template-columns:1fr;}}
+  .loc-box{
+    background:#f1ede1;border:1px dashed var(--gold);border-radius:8px;
+    padding:12px;margin-top:10px;
+  }
+  #map{height:220px;border-radius:8px;margin-top:10px;display:block;}
+  .btn{
+    display:inline-block;padding:10px 16px;border:none;border-radius:6px;
+    font-weight:700;font-size:.85rem;cursor:pointer;margin-top:8px;
+  }
+  .btn-gold{background:var(--gold);color:#fff;}
+  .btn-navy{background:var(--navy);color:#fff;}
+  .btn-outline{background:#fff;border:1px solid var(--navy);color:var(--navy);}
+  .btn-red{background:var(--red);color:#fff;}
+  .btn:disabled{opacity:.5;cursor:not-allowed;}
+  .coords{font-size:.8rem;color:var(--green);font-weight:600;margin-top:6px;}
+  .err{font-size:.8rem;color:var(--red);font-weight:600;margin-top:6px;}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;}
+  table{width:100%;border-collapse:collapse;font-size:.78rem;}
+  th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;}
+  th{background:var(--navy);color:#fff;font-size:.72rem;text-transform:uppercase;}
+  tr:nth-child(even){background:#faf8f2;}
+  .empty{text-align:center;color:#888;padding:30px 0;font-size:.85rem;}
+  .del-btn{background:var(--red);color:#fff;border:none;border-radius:4px;padding:4px 8px;font-size:.72rem;cursor:pointer;}
+  .toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;}
+  .count-badge{background:var(--navy);color:#fff;font-size:.72rem;padding:3px 10px;border-radius:12px;}
+  .toast{
+    position:fixed;bottom:16px;left:50%;transform:translateX(-50%);
+    background:var(--navy);color:#fff;padding:10px 18px;border-radius:8px;
+    font-size:.85rem;opacity:0;transition:opacity .3s;pointer-events:none;z-index:999;
+  }
+  .toast.show{opacity:1;}
+  .table-scroll{overflow-x:auto;}
+  .reklame-item{
+    background:#f6f4ee;border:1px solid var(--line);border-radius:8px;
+    padding:10px 12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;
+  }
+  .reklame-item .info{font-size:.8rem;line-height:1.5;}
+  .reklame-item .info b{color:var(--navy);}
+  .reklame-item .pajak{color:var(--red);font-weight:700;}
+  .calc-box{
+    background:#eef4f0;border:1px solid #cfe3d6;border-radius:8px;
+    padding:12px;margin-top:12px;font-size:.82rem;
+  }
+  .calc-row{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px dashed #cfe3d6;}
+  .calc-row:last-child{border-bottom:none;font-weight:700;color:var(--red);padding-top:6px;}
+  .total-bar{
+    background:var(--navy);color:#fff;padding:10px 14px;border-radius:8px;
+    display:flex;justify-content:space-between;font-weight:700;margin-top:10px;font-size:.9rem;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📍 Pendataan Wajib Pajak Reklame</h1>
+  <p>BAPENDA Kabupaten Paser — biodata WP + lokasi + perhitungan pajak otomatis</p>
+  <button id="installBtn" onclick="installApp()" style="display:none;margin-top:10px;background:#c8952c;color:#fff;border:none;padding:8px 16px;border-radius:6px;font-weight:700;font-size:.8rem;cursor:pointer;">⬇ Install Aplikasi ke HP</button>
+</header>
+
+<div class="wrap">
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('form')" id="tabBtnForm">+ Input Data</button>
+    <button class="tab-btn" onclick="switchTab('list')" id="tabBtnList">📋 Daftar Data</button>
+  </div>
+
+  <!-- FORM TAB -->
+  <div id="tabForm">
+    <div class="card">
+      <p class="section-title">Data Wajib Pajak</p>
+      <div class="row2">
+        <div>
+          <label>Nama Wajib Pajak / Pemilik</label>
+          <input type="text" id="fNama" placeholder="Contoh: Budi Santoso">
+        </div>
+        <div>
+          <label>NIK KTP</label>
+          <input type="text" id="fNik" maxlength="16" inputmode="numeric" placeholder="16 digit sesuai KTP">
+        </div>
+      </div>
+      <div class="row2">
+        <div>
+          <label>Nama Badan Usaha</label>
+          <input type="text" id="fBadanUsaha" placeholder="Contoh: Toko Maju Jaya">
+        </div>
+        <div>
+          <label>NPWPD (jika ada)</label>
+          <input type="text" id="fNpwpd" placeholder="Nomor Pokok Wajib Pajak Daerah">
+        </div>
+      </div>
+      <div class="row2">
+        <div>
+          <label>No. HP / Kontak</label>
+          <input type="text" id="fHp" placeholder="08xx-xxxx-xxxx">
+        </div>
+        <div>
+          <label>Jenis Usaha</label>
+          <input type="text" id="fUsaha" placeholder="Contoh: Toko bangunan, restoran, dealer">
+        </div>
+      </div>
+      <div class="row2">
+        <div>
+          <label>Nama Petugas Survei</label>
+          <input type="text" id="fPetugas" placeholder="Nama petugas yang input data ini">
+        </div>
+        <div>
+          <label>Kecamatan / Desa-Kelurahan</label>
+          <input type="text" id="fKec" placeholder="Contoh: Tanah Grogot">
+        </div>
+      </div>
+      <div class="row2">
+        <div>
+          <label>Kelas Jalan (lokasi reklame)</label>
+          <select id="fKelasJalan" onchange="recalcPreview()">
+            <option value="Maksimal Strategis">Maksimal Strategis (100%)</option>
+            <option value="Minimal Strategis">Minimal Strategis (25%)</option>
+          </select>
+        </div>
+        <div></div>
+      </div>
+      <label>Alamat Lengkap</label>
+      <textarea id="fAlamat" placeholder="Alamat lengkap sesuai lokasi di lapangan"></textarea>
+
+      <div class="loc-box">
+        <label style="margin-top:0;">📍 Titik Lokasi</label>
+        <p style="font-size:.82rem;color:#555;margin:0 0 8px 0;">Geser peta lalu <strong>ketuk titik yang tepat</strong>, atau ketik koordinat manual di bawah.</p>
+        <div class="row2">
+          <div>
+            <label style="margin-top:0;">Latitude (manual)</label>
+            <input type="number" id="fLatManual" step="0.000001" placeholder="Contoh: -1.945600" oninput="applyManualCoords()">
+          </div>
+          <div>
+            <label style="margin-top:0;">Longitude (manual)</label>
+            <input type="number" id="fLngManual" step="0.000001" placeholder="Contoh: 116.193700" oninput="applyManualCoords()">
+          </div>
+        </div>
+        <div id="locStatus"></div>
+        <div id="map"></div>
+        <button type="button" class="btn btn-outline" style="margin-top:8px;" onclick="getLocation()">📡 Coba Ambil GPS Otomatis (opsional)</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <p class="section-title">Data Objek Reklame <span style="color:#888;font-weight:400;text-transform:none;">(bisa lebih dari 1 per WP)</span></p>
+      <div class="row2">
+        <div>
+          <label>Jenis Reklame</label>
+          <select id="fJenis" onchange="onJenisChange()">
+            <option value="">-- Pilih jenis reklame --</option>
+          </select>
+        </div>
+        <div>
+          <label>Jenis Bahan</label>
+          <select id="fBahan" onchange="recalcPreview()">
+            <option value="Kayu/Bambu">Kayu / Bambu</option>
+            <option value="Seng/Papan/Triplek">Seng / Papan / Triplek</option>
+            <option value="Kain/Vinyl/Flexi" selected>Kain / Vinyl / Flexi</option>
+            <option value="Besi/Baja Ringan (Permanen)">Besi / Baja Ringan (Permanen)</option>
+            <option value="Neon Box/Akrilik Menyala">Neon Box / Akrilik Menyala</option>
+            <option value="LED/Videotron/Elektronik Digital">LED / Videotron / Elektronik Digital</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="luasFields">
+        <div class="row3">
+          <div>
+            <label>Panjang</label>
+            <input type="number" id="fPanjang" step="0.01" placeholder="Contoh: 3" oninput="recalcPreview()">
+          </div>
+          <div>
+            <label>Lebar</label>
+            <input type="number" id="fLebar" step="0.01" placeholder="Contoh: 1.5" oninput="recalcPreview()">
+          </div>
+          <div>
+            <label>Satuan</label>
+            <select id="fUnit" onchange="recalcPreview()">
+              <option value="m">Meter (m)</option>
+              <option value="cm">Sentimeter (cm)</option>
+            </select>
+          </div>
+        </div>
+        <div class="row2">
+          <div>
+            <label>Tinggi Tiang (m)</label>
+            <input type="number" id="fTinggiTiang" step="0.1" placeholder="Contoh: 6">
+          </div>
+          <div id="sisiWrap">
+            <label>Jumlah Sisi</label>
+            <input type="number" id="fSisi" step="1" min="1" value="1" oninput="recalcPreview()">
+          </div>
+        </div>
+      </div>
+
+      <div class="row2">
+        <div>
+          <label>Jumlah Unit (objek identik)</label>
+          <input type="number" id="fJumlahUnit" step="1" min="1" value="1" oninput="recalcPreview()">
+        </div>
+        <div></div>
+      </div>
+
+      <div class="row2">
+        <div>
+          <label>Lama Pasang (angka)</label>
+          <input type="number" id="fLamaPasang" step="1" value="365" oninput="recalcPreview()">
+        </div>
+        <div>
+          <label>Satuan Waktu</label>
+          <select id="fSatuanWaktu" onchange="recalcPreview()">
+            <option value="Hari" selected>Hari</option>
+            <option value="Bulan">Bulan</option>
+            <option value="Tahun">Tahun</option>
+            <option value="Sekali">Sekali</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="calc-box" id="calcBox" style="display:none;"></div>
+
+      <button type="button" class="btn btn-gold" onclick="addReklameItem()">+ Tambah Reklame ke Daftar</button>
+
+      <div id="reklameList" style="margin-top:14px;"></div>
+      <div id="wpTotalBar"></div>
+    </div>
+
+    <div class="card">
+      <p class="section-title">Catatan & Tanggal</p>
+      <label>Catatan Lapangan</label>
+      <textarea id="fCatatan" placeholder="Kondisi lapangan, kendala pendataan, dsb."></textarea>
+      <label>Tanggal Survei</label>
+      <input type="date" id="fTanggal">
+
+      <div class="actions">
+        <button class="btn btn-navy" onclick="saveEntry()">💾 Simpan Data Wajib Pajak Ini</button>
+        <button class="btn btn-outline" onclick="resetForm()">Bersihkan Semua Form</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIST TAB -->
+  <div id="tabList" style="display:none;">
+    <div class="card">
+      <div class="toolbar">
+        <span class="count-badge" id="countBadge">0 WP</span>
+        <div class="actions" style="margin:0;">
+          <button class="btn btn-gold" onclick="exportExcel()">⬇ Export Excel</button>
+        </div>
+      </div>
+      <p style="font-size:.75rem;color:#888;margin:0 0 10px 0;">💾 Data tersimpan <strong>di HP masing-masing</strong>. Kalau tim lapangan lebih dari 1 orang, tiap petugas <strong>Export Excel</strong> di akhir hari, lalu digabung manual.</p>
+      <div class="table-scroll">
+        <table id="dataTable">
+          <thead>
+            <tr>
+              <th>Nama WP</th>
+              <th>Badan Usaha</th>
+              <th>Jenis Reklame</th>
+              <th>Ukuran</th>
+              <th>Kelas Jalan</th>
+              <th>Pajak Terutang</th>
+              <th>Koordinat</th>
+              <th>Tanggal</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="dataBody"></tbody>
+        </table>
+      </div>
+      <div id="emptyMsg" class="empty" style="display:none;">Belum ada data yang tersimpan.</div>
+      <div class="total-bar" id="grandTotalBar" style="display:none;">
+        <span>TOTAL POTENSI PAJAK REKLAME</span>
+        <span id="grandTotalValue">Rp 0</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ===================== PARAMETER PAJAK (sesuai Perbup Paser No.41/2020 & Excel Kalkulator) =====================
+const JENIS_REKLAME = {
+  "Videotron/Megatron > 2 sisi": {tarifDasar:2250000, basisObjek:"Luas", kalikanSisi:false, satuanWaktuDasar:"Tahun", tarifPajak:0.20},
+  "Videotron/Megatron 2 sisi": {tarifDasar:2000000, basisObjek:"Luas", kalikanSisi:false, satuanWaktuDasar:"Tahun", tarifPajak:0.20},
+  "Videotron/Megatron 1 sisi": {tarifDasar:2125000, basisObjek:"Luas", kalikanSisi:false, satuanWaktuDasar:"Tahun", tarifPajak:0.20},
+  "Baleho/Billboard/Neon Box Konstruksi > 2 sisi": {tarifDasar:1375000, basisObjek:"Luas", kalikanSisi:false, satuanWaktuDasar:"Tahun", tarifPajak:0.20},
+  "Baleho/Billboard/Neon Box Konstruksi 2 sisi": {tarifDasar:1250000, basisObjek:"Luas", kalikanSisi:false, satuanWaktuDasar:"Tahun", tarifPajak:0.20},
+  "Baleho/Billboard/Neon Box Konstruksi 1 sisi": {tarifDasar:1200000, basisObjek:"Luas", kalikanSisi:false, satuanWaktuDasar:"Tahun", tarifPajak:0.20},
+  "Reklame Papan/Baleho Non-Konstruksi > 2 sisi": {tarifDasar:1000000, basisObjek:"Luas", kalikanSisi:false, satuanWaktuDasar:"Tahun", tarifPajak:0.20},
+  "Reklame Papan/Baleho Non-Konstruksi 2 sisi": {tarifDasar:875000, basisObjek:"Luas", kalikanSisi:false, satuanWaktuDasar:"Tahun", tarifPajak:0.20},
+  "Reklame Papan/Baleho Non-Konstruksi 1 sisi": {tarifDasar:750000, basisObjek:"Luas", kalikanSisi:false, satuanWaktuDasar:"Tahun", tarifPajak:0.20},
+  "Spanduk/Umbul-umbul/Banner": {tarifDasar:20000, basisObjek:"Luas", kalikanSisi:true, satuanWaktuDasar:"Hari", tarifPajak:0.20},
+  "Reklame Melekat (Stiker/Poster)": {tarifDasar:1750, basisObjek:"Unit", kalikanSisi:false, satuanWaktuDasar:"Sekali", tarifPajak:0.10},
+  "Reklame Selebaran": {tarifDasar:1000, basisObjek:"Unit", kalikanSisi:false, satuanWaktuDasar:"Sekali", tarifPajak:0.10},
+  "Reklame Berjalan - Kendaraan Roda 4": {tarifDasar:2500000, basisObjek:"Unit", kalikanSisi:false, satuanWaktuDasar:"Tahun", tarifPajak:0.20},
+  "Reklame Berjalan - Kendaraan Roda 2": {tarifDasar:500000, basisObjek:"Unit", kalikanSisi:false, satuanWaktuDasar:"Tahun", tarifPajak:0.20},
+  "Reklame Udara": {tarifDasar:3125000, basisObjek:"Unit", kalikanSisi:false, satuanWaktuDasar:"Tahun", tarifPajak:0.20},
+  "Reklame Suara": {tarifDasar:937500, basisObjek:"Unit", kalikanSisi:false, satuanWaktuDasar:"Hari", tarifPajak:0.20},
+  "Reklame Film/Slide": {tarifDasar:437500, basisObjek:"Unit", kalikanSisi:false, satuanWaktuDasar:"Hari", tarifPajak:0.15},
+  "Reklame Peragaan": {tarifDasar:437500, basisObjek:"Unit", kalikanSisi:false, satuanWaktuDasar:"Sekali", tarifPajak:0.15}
+};
+const KELAS_JALAN = {"Maksimal Strategis":1, "Minimal Strategis":0.25};
+const FAKTOR_BAHAN = {
+  "Kayu/Bambu":0.8, "Seng/Papan/Triplek":0.9, "Kain/Vinyl/Flexi":1,
+  "Besi/Baja Ringan (Permanen)":1.1, "Neon Box/Akrilik Menyala":1.3, "LED/Videotron/Elektronik Digital":1.5
+};
+
+let currentLat = null, currentLng = null;
+let map = null, marker = null;
+let entries = [];
+let currentReklameItems = [];
+
+function populateJenisDropdown(){
+  const sel = document.getElementById('fJenis');
+  Object.keys(JENIS_REKLAME).forEach(j=>{
+    const opt = document.createElement('option');
+    opt.value = j; opt.textContent = j;
+    sel.appendChild(opt);
+  });
+}
+
+function switchTab(tab){
+  document.getElementById('tabForm').style.display = tab==='form' ? 'block':'none';
+  document.getElementById('tabList').style.display = tab==='list' ? 'block':'none';
+  document.getElementById('tabBtnForm').classList.toggle('active', tab==='form');
+  document.getElementById('tabBtnList').classList.toggle('active', tab==='list');
+  if(tab==='list') renderTable();
+}
+
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2200);
+}
+
+function formatRupiah(n){
+  if(isNaN(n)) return 'Rp 0';
+  return 'Rp ' + Math.round(n).toLocaleString('id-ID');
+}
+
+function onJenisChange(){
+  const jenis = document.getElementById('fJenis').value;
+  const jp = JENIS_REKLAME[jenis];
+  const luasFields = document.getElementById('luasFields');
+  const sisiWrap = document.getElementById('sisiWrap');
+  if(jp){
+    luasFields.style.display = jp.basisObjek === 'Luas' ? 'block' : 'none';
+    sisiWrap.style.display = jp.kalikanSisi ? 'block' : 'none';
+  }
+  recalcPreview();
+}
+
+function calcItemValues(jenis, jenisBahan, kelasJalan, satuanUkuran, panjang, lebar, sisi, jumlahUnit, lamaPasangAngka, satuanWaktu){
+  const jp = JENIS_REKLAME[jenis];
+  if(!jp) return null;
+
+  let panjangM = parseFloat(panjang) || 0;
+  let lebarM = parseFloat(lebar) || 0;
+  if(satuanUkuran === 'cm'){ panjangM /= 100; lebarM /= 100; }
+  const jumlahUnitNum = parseFloat(jumlahUnit) || 1;
+  const sisiNum = parseFloat(sisi) || 1;
+
+  let jumlahObjekEfektif;
+  if(jp.basisObjek === 'Unit'){
+    jumlahObjekEfektif = jumlahUnitNum;
+  } else {
+    jumlahObjekEfektif = panjangM * lebarM * (jp.kalikanSisi ? sisiNum : 1) * jumlahUnitNum;
+  }
+
+  const lamaAngka = parseFloat(lamaPasangAngka) || 0;
+  let lamaPasangHari;
+  if(satuanWaktu === 'Bulan') lamaPasangHari = lamaAngka * 30;
+  else if(satuanWaktu === 'Tahun') lamaPasangHari = lamaAngka * 365;
+  else lamaPasangHari = lamaAngka;
+
+  const faktorBahan = FAKTOR_BAHAN[jenisBahan] !== undefined ? FAKTOR_BAHAN[jenisBahan] : 1;
+  const tarifDasar = jp.tarifDasar;
+
+  let waktuFactor;
+  if(jp.satuanWaktuDasar === 'Sekali') waktuFactor = 1;
+  else if(jp.satuanWaktuDasar === 'Tahun') waktuFactor = lamaPasangHari / 365;
+  else waktuFactor = lamaPasangHari;
+
+  const njor = tarifDasar * faktorBahan * jumlahObjekEfektif * waktuFactor;
+  const nsprPercent = KELAS_JALAN[kelasJalan] !== undefined ? KELAS_JALAN[kelasJalan] : 0.25;
+  const nspr = njor * nsprPercent;
+  const nsr = njor + nspr;
+  const tarifPajak = jp.tarifPajak;
+  const pajakTerutang = nsr * tarifPajak;
+
+  return { jumlahObjekEfektif, lamaPasangHari, faktorBahan, tarifDasar, njor, nsprPercent, nspr, nsr, tarifPajak, pajakTerutang, basisObjek: jp.basisObjek };
+}
+
+function readCurrentItemInputs(){
+  return {
+    jenis: document.getElementById('fJenis').value,
+    bahan: document.getElementById('fBahan').value,
+    kelasJalan: document.getElementById('fKelasJalan').value,
+    unit: document.getElementById('fUnit').value,
+    panjang: document.getElementById('fPanjang').value,
+    lebar: document.getElementById('fLebar').value,
+    tinggiTiang: document.getElementById('fTinggiTiang').value,
+    sisi: document.getElementById('fSisi').value,
+    jumlahUnit: document.getElementById('fJumlahUnit').value,
+    lamaPasang: document.getElementById('fLamaPasang').value,
+    satuanWaktu: document.getElementById('fSatuanWaktu').value
+  };
+}
+
+function recalcPreview(){
+  const d = readCurrentItemInputs();
+  const box = document.getElementById('calcBox');
+  if(!d.jenis){
+    box.style.display = 'none';
+    return;
+  }
+  const r = calcItemValues(d.jenis, d.bahan, d.kelasJalan, d.unit, d.panjang, d.lebar, d.sisi, d.jumlahUnit, d.lamaPasang, d.satuanWaktu);
+  if(!r){ box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  box.innerHTML = `
+    <div class="calc-row"><span>Jumlah Objek Efektif</span><span>${r.jumlahObjekEfektif.toFixed(2)} ${r.basisObjek==='Unit'?'unit':'m²'}</span></div>
+    <div class="calc-row"><span>NJOR</span><span>${formatRupiah(r.njor)}</span></div>
+    <div class="calc-row"><span>% NSPR (${d.kelasJalan})</span><span>${(r.nsprPercent*100).toFixed(0)}%</span></div>
+    <div class="calc-row"><span>NSPR</span><span>${formatRupiah(r.nspr)}</span></div>
+    <div class="calc-row"><span>NSR / Dasar Pengenaan Pajak</span><span>${formatRupiah(r.nsr)}</span></div>
+    <div class="calc-row"><span>Tarif Pajak</span><span>${(r.tarifPajak*100).toFixed(0)}%</span></div>
+    <div class="calc-row"><span>PAJAK TERUTANG</span><span>${formatRupiah(r.pajakTerutang)}</span></div>
+  `;
+}
+
+function addReklameItem(){
+  const d = readCurrentItemInputs();
+  if(!d.jenis){
+    showToast('⚠️ Pilih jenis reklame dulu.');
+    return;
+  }
+  const jp = JENIS_REKLAME[d.jenis];
+  if(jp.basisObjek === 'Luas' && (!d.panjang || !d.lebar)){
+    showToast('⚠️ Isi panjang dan lebar dulu.');
+    return;
+  }
+  const calc = calcItemValues(d.jenis, d.bahan, d.kelasJalan, d.unit, d.panjang, d.lebar, d.sisi, d.jumlahUnit, d.lamaPasang, d.satuanWaktu);
+
+  currentReklameItems.push({
+    jenis: d.jenis, bahan: d.bahan, kelasJalan: d.kelasJalan, unit: d.unit,
+    panjang: d.panjang, lebar: d.lebar, tinggiTiang: d.tinggiTiang, sisi: d.sisi,
+    jumlahUnit: d.jumlahUnit, lamaPasang: d.lamaPasang, satuanWaktu: d.satuanWaktu,
+    calc: calc
+  });
+  renderReklameList();
+
+  // reset item fields but keep WP-level fields
+  document.getElementById('fJenis').value = '';
+  document.getElementById('fPanjang').value = '';
+  document.getElementById('fLebar').value = '';
+  document.getElementById('fTinggiTiang').value = '';
+  document.getElementById('fSisi').value = '1';
+  document.getElementById('fJumlahUnit').value = '1';
+  document.getElementById('fLamaPasang').value = '365';
+  document.getElementById('fSatuanWaktu').value = 'Hari';
+  document.getElementById('calcBox').style.display = 'none';
+  document.getElementById('luasFields').style.display = 'block';
+  document.getElementById('sisiWrap').style.display = 'none';
+  showToast('✔ Reklame ditambahkan (' + currentReklameItems.length + ')');
+}
+
+function removeReklameItem(idx){
+  currentReklameItems.splice(idx, 1);
+  renderReklameList();
+}
+
+function renderReklameList(){
+  const box = document.getElementById('reklameList');
+  const totalBar = document.getElementById('wpTotalBar');
+  if(currentReklameItems.length === 0){
+    box.innerHTML = '';
+    totalBar.innerHTML = '';
+    return;
+  }
+  box.innerHTML = currentReklameItems.map((it, idx) => `
+    <div class="reklame-item">
+      <div class="info">
+        <b>${idx+1}. ${escapeHtml(it.jenis)}</b><br>
+        ${it.calc.basisObjek==='Unit' ? (it.jumlahUnit+' unit') : (it.panjang+'×'+it.lebar+' '+it.unit+(it.tinggiTiang?' · tinggi tiang '+it.tinggiTiang+'m':''))}
+        · ${it.lamaPasang} ${it.satuanWaktu}<br>
+        <span class="pajak">Pajak: ${formatRupiah(it.calc.pajakTerutang)}</span>
+      </div>
+      <button type="button" class="del-btn" onclick="removeReklameItem(${idx})">Hapus</button>
+    </div>
+  `).join('');
+  const total = currentReklameItems.reduce((s,it)=>s+it.calc.pajakTerutang, 0);
+  totalBar.innerHTML = `<div class="total-bar"><span>Total Pajak WP Ini</span><span>${formatRupiah(total)}</span></div>`;
+}
+
+function initMap(){
+  const defaultLat = -1.9456, defaultLng = 116.1937;
+  map = L.map('map').setView([defaultLat, defaultLng], 13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+    maxZoom:19,
+    attribution:'© OpenStreetMap'
+  }).addTo(map);
+
+  marker = L.marker([defaultLat, defaultLng], {draggable:true}).addTo(map);
+  marker.on('dragend', function(e){
+    const p = marker.getLatLng();
+    setCoords(p.lat, p.lng, 'geser pin');
+  });
+
+  map.on('click', function(e){
+    setCoords(e.latlng.lat, e.latlng.lng, 'ketuk peta');
+    marker.setLatLng(e.latlng);
+  });
+}
+
+function setCoords(lat, lng, source){
+  currentLat = lat;
+  currentLng = lng;
+  document.getElementById('fLatManual').value = lat.toFixed(6);
+  document.getElementById('fLngManual').value = lng.toFixed(6);
+  document.getElementById('locStatus').innerHTML = `<div class="coords">✔ Koordinat (${source}): ${lat.toFixed(6)}, ${lng.toFixed(6)}</div>`;
+}
+
+function applyManualCoords(){
+  const lat = parseFloat(document.getElementById('fLatManual').value);
+  const lng = parseFloat(document.getElementById('fLngManual').value);
+  if(isNaN(lat) || isNaN(lng)) return;
+  currentLat = lat;
+  currentLng = lng;
+  marker.setLatLng([lat, lng]);
+  map.setView([lat, lng], 17);
+  document.getElementById('locStatus').innerHTML = `<div class="coords">✔ Koordinat (input manual): ${lat.toFixed(6)}, ${lng.toFixed(6)}</div>`;
+}
+
+function getLocation(){
+  const status = document.getElementById('locStatus');
+  if(!navigator.geolocation){
+    status.innerHTML = '<div class="err">Perangkat/browser ini tidak mendukung GPS otomatis. Silakan ketuk lokasi langsung di peta atau ketik manual.</div>';
+    return;
+  }
+  status.innerHTML = '<div style="color:#888;font-size:.8rem;">⏳ Mencoba ambil lokasi GPS...</div>';
+  navigator.geolocation.getCurrentPosition(
+    (pos)=>{
+      setCoords(pos.coords.latitude, pos.coords.longitude, 'GPS otomatis ±' + Math.round(pos.coords.accuracy) + 'm');
+      showMap(pos.coords.latitude, pos.coords.longitude);
+    },
+    (err)=>{
+      status.innerHTML = '<div class="err">GPS otomatis tidak tersedia — cukup ketuk titik lokasinya di peta atau ketik manual di atas.</div>';
+    },
+    { enableHighAccuracy:true, timeout:8000 }
+  );
+}
+
+function showMap(lat, lng){
+  map.setView([lat,lng], 17);
+  marker.setLatLng([lat,lng]);
+  setTimeout(()=>map.invalidateSize(), 200);
+}
+
+function loadEntries(){
+  try{
+    const raw = localStorage.getItem('wp-reklame-entries-v3');
+    entries = raw ? JSON.parse(raw) : [];
+  }catch(e){
+    console.error('Gagal load data', e);
+    entries = [];
+  }
+}
+
+function persistEntries(){
+  try{
+    localStorage.setItem('wp-reklame-entries-v3', JSON.stringify(entries));
+  }catch(e){
+    console.error('Gagal menyimpan', e);
+    showToast('⚠️ Gagal menyimpan data. Memori penyimpanan mungkin penuh.');
+  }
+}
+
+function saveEntry(){
+  const nama = document.getElementById('fNama').value.trim();
+  if(!nama){
+    showToast('⚠️ Nama wajib pajak harus diisi.');
+    document.getElementById('fNama').focus();
+    return;
+  }
+  const jenisNow = document.getElementById('fJenis').value;
+  const panjangNow = document.getElementById('fPanjang').value;
+  if(jenisNow && (panjangNow || JENIS_REKLAME[jenisNow].basisObjek==='Unit')){
+    addReklameItem();
+  }
+  if(currentReklameItems.length === 0){
+    showToast('⚠️ Tambahkan minimal 1 data reklame dulu.');
+    return;
+  }
+
+  const entry = {
+    id: Date.now().toString(),
+    nama,
+    nik: document.getElementById('fNik').value.trim(),
+    badanUsaha: document.getElementById('fBadanUsaha').value.trim(),
+    npwpd: document.getElementById('fNpwpd').value.trim(),
+    hp: document.getElementById('fHp').value.trim(),
+    usaha: document.getElementById('fUsaha').value.trim(),
+    petugas: document.getElementById('fPetugas').value.trim(),
+    kecamatan: document.getElementById('fKec').value.trim(),
+    kelasJalan: document.getElementById('fKelasJalan').value,
+    alamat: document.getElementById('fAlamat').value.trim(),
+    lat: currentLat,
+    lng: currentLng,
+    catatan: document.getElementById('fCatatan').value.trim(),
+    tanggal: document.getElementById('fTanggal').value,
+    reklameItems: currentReklameItems.slice()
+  };
+  entries.unshift(entry);
+  persistEntries();
+  const totalPajak = entry.reklameItems.reduce((s,it)=>s+it.calc.pajakTerutang,0);
+  showToast('✔ Data WP tersimpan · ' + entry.reklameItems.length + ' reklame · ' + formatRupiah(totalPajak));
+  resetForm();
+  switchTab('list');
+}
+
+function resetForm(){
+  ['fNama','fNik','fBadanUsaha','fNpwpd','fHp','fUsaha','fPetugas','fKec','fAlamat','fCatatan','fTanggal',
+   'fJenis','fPanjang','fLebar','fTinggiTiang','fLatManual','fLngManual'].forEach(id=>{
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('fSisi').value = '1';
+  document.getElementById('fJumlahUnit').value = '1';
+  document.getElementById('fLamaPasang').value = '365';
+  document.getElementById('fSatuanWaktu').value = 'Hari';
+  document.getElementById('fUnit').value = 'm';
+  document.getElementById('fKelasJalan').value = 'Maksimal Strategis';
+  document.getElementById('fBahan').value = 'Kain/Vinyl/Flexi';
+  document.getElementById('luasFields').style.display = 'block';
+  document.getElementById('sisiWrap').style.display = 'none';
+  document.getElementById('calcBox').style.display = 'none';
+  currentLat = null; currentLng = null;
+  currentReklameItems = [];
+  renderReklameList();
+  document.getElementById('locStatus').innerHTML = '';
+  const today = new Date().toISOString().slice(0,10);
+  document.getElementById('fTanggal').value = today;
+}
+
+function flattenEntries(){
+  const rows = [];
+  entries.forEach(e=>{
+    const items = e.reklameItems && e.reklameItems.length ? e.reklameItems : [null];
+    items.forEach(it=> rows.push({ entry: e, item: it }));
+  });
+  return rows;
+}
+
+function renderTable(){
+  const body = document.getElementById('dataBody');
+  const empty = document.getElementById('emptyMsg');
+  const badge = document.getElementById('countBadge');
+  const grandBar = document.getElementById('grandTotalBar');
+  badge.textContent = entries.length + ' WP';
+  const flat = flattenEntries();
+  if(flat.length===0){
+    body.innerHTML = '';
+    empty.style.display = 'block';
+    grandBar.style.display = 'none';
+    return;
+  }
+  empty.style.display = 'none';
+  body.innerHTML = flat.map(({entry:e, item:it})=>`
+    <tr>
+      <td>${escapeHtml(e.nama)}${e.nik ? '<br><small>NIK: '+escapeHtml(e.nik)+'</small>' : ''}</td>
+      <td>${escapeHtml(e.badanUsaha||'-')}</td>
+      <td>${it ? escapeHtml(it.jenis) : '-'}</td>
+      <td>${it ? (it.calc.basisObjek==='Unit' ? it.jumlahUnit+' unit' : it.panjang+'×'+it.lebar+' '+it.unit) : '-'}</td>
+      <td>${escapeHtml(e.kelasJalan||'-')}</td>
+      <td>${it ? formatRupiah(it.calc.pajakTerutang) : '-'}</td>
+      <td>${(e.lat && e.lng) ? e.lat.toFixed(5)+', '+e.lng.toFixed(5)+' <a href="https://www.google.com/maps?q='+e.lat+','+e.lng+'" target="_blank">🗺</a>' : '-'}</td>
+      <td>${e.tanggal||'-'}</td>
+      <td><button class="del-btn" onclick="deleteEntry('${e.id}')">Hapus WP</button></td>
+    </tr>
+  `).join('');
+  const grandTotal = flat.reduce((s,{item:it})=> s + (it ? it.calc.pajakTerutang : 0), 0);
+  grandBar.style.display = 'flex';
+  document.getElementById('grandTotalValue').textContent = formatRupiah(grandTotal);
+}
+
+function escapeHtml(str){
+  if(!str) return '';
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function deleteEntry(id){
+  if(!confirm('Hapus data WP ini beserta semua reklamenya?')) return;
+  entries = entries.filter(e=>e.id!==id);
+  persistEntries();
+  renderTable();
+  showToast('Data dihapus.');
+}
+
+function exportExcel(){
+  if(entries.length===0){
+    showToast('Belum ada data untuk diekspor.');
+    return;
+  }
+  const flat = flattenEntries();
+  const rows = flat.map(({entry:e, item:it})=>({
+    'Nama WP': e.nama,
+    'NIK KTP': e.nik,
+    'Nama Badan Usaha': e.badanUsaha,
+    'NPWPD': e.npwpd,
+    'No HP': e.hp,
+    'Jenis Usaha': e.usaha,
+    'Petugas Survei': e.petugas,
+    'Jenis Reklame': it ? it.jenis : '',
+    'Jenis Bahan': it ? it.bahan : '',
+    'Panjang': it ? it.panjang : '',
+    'Lebar': it ? it.lebar : '',
+    'Satuan': it ? it.unit : '',
+    'Tinggi Tiang (m)': it ? it.tinggiTiang : '',
+    'Jumlah Sisi': it ? it.sisi : '',
+    'Jumlah Unit': it ? it.jumlahUnit : '',
+    'Lama Pasang': it ? it.lamaPasang : '',
+    'Satuan Waktu': it ? it.satuanWaktu : '',
+    'Jumlah Objek Efektif': it ? it.calc.jumlahObjekEfektif.toFixed(2) : '',
+    'Kelas Jalan': e.kelasJalan,
+    'NJOR (Rp)': it ? Math.round(it.calc.njor) : '',
+    '% NSPR': it ? (it.calc.nsprPercent*100)+'%' : '',
+    'NSPR (Rp)': it ? Math.round(it.calc.nspr) : '',
+    'NSR/DPP (Rp)': it ? Math.round(it.calc.nsr) : '',
+    'Tarif Pajak': it ? (it.calc.tarifPajak*100)+'%' : '',
+    'Pajak Terutang (Rp)': it ? Math.round(it.calc.pajakTerutang) : '',
+    'Kecamatan/Desa': e.kecamatan,
+    'Alamat Lengkap': e.alamat,
+    'Latitude': e.lat || '',
+    'Longitude': e.lng || '',
+    'Catatan': e.catatan,
+    'Tanggal Survei': e.tanggal
+  }));
+
+  const ws = XLSX.utils.json_to_sheet(rows);
+  ws['!cols'] = rows.length ? Object.keys(rows[0]).map(k=>({wch: Math.max(12, Math.min(30, k.length+4))})) : [];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Data WP Reklame');
+  XLSX.writeFile(wb, 'data-wp-reklame-' + new Date().toISOString().slice(0,10) + '.xlsx');
+}
+
+// init
+(function(){
+  populateJenisDropdown();
+  initMap();
+  loadEntries();
+  renderTable();
+  document.getElementById('sisiWrap').style.display = 'none';
+  const today = new Date().toISOString().slice(0,10);
+  document.getElementById('fTanggal').value = today;
+})();
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('sw.js').catch(err=>console.log('SW gagal:', err));
+  });
+}
+
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', (e)=>{
+  e.preventDefault();
+  deferredPrompt = e;
+  const installBtn = document.getElementById('installBtn');
+  if(installBtn) installBtn.style.display = 'inline-block';
+});
+
+function installApp(){
+  const installBtn = document.getElementById('installBtn');
+  if(deferredPrompt){
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(()=>{
+      deferredPrompt = null;
+      if(installBtn) installBtn.style.display = 'none';
+    });
+  }
+}
+</script>
+
+</body>
+</html>
